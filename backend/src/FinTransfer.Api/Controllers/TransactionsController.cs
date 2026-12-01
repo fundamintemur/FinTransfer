@@ -1,5 +1,6 @@
 using FinTransfer.Application.Abstractions;
 using FinTransfer.Application.Auth;
+using FinTransfer.Application.History;
 using FinTransfer.Application.Transactions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,10 +16,23 @@ public sealed class TransactionsController : ControllerBase
     public const string IdempotencyHeader = "Idempotency-Key";
 
     private readonly ITransactionService _transactions;
+    private readonly IHistoryService _history;
 
-    public TransactionsController(ITransactionService transactions)
+    public TransactionsController(ITransactionService transactions, IHistoryService history)
     {
         _transactions = transactions;
+        _history = history;
+    }
+
+    [HttpGet]
+    [ProducesResponseType(typeof(PagedResult<TransactionListItemResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<PagedResult<TransactionListItemResponse>>> List(
+        [FromQuery] HistoryQuery query,
+        CancellationToken cancellationToken)
+    {
+        return Ok(await _history.ListVisibleAsync(query, cancellationToken));
     }
 
     [HttpPost("deposit")]

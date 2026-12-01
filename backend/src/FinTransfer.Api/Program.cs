@@ -5,7 +5,9 @@ using FinTransfer.Api.Middleware;
 using FinTransfer.Api.Swagger;
 using FinTransfer.Application;
 using FinTransfer.Infrastructure;
+using FinTransfer.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -38,6 +40,10 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
     {
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "FinTransfer API");
         options.SwaggerEndpoint("/swagger/auth/swagger.json", "Auth");
+        options.SwaggerEndpoint("/swagger/customers/swagger.json", "Customers");
+        options.SwaggerEndpoint("/swagger/accounts/swagger.json", "Accounts");
+        options.SwaggerEndpoint("/swagger/transactions/swagger.json", "Transactions");
+        options.SwaggerEndpoint("/swagger/reports/swagger.json", "Reports");
         options.DocumentTitle = "FinTransfer API";
     });
 }
@@ -51,6 +57,14 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthChecks("/health");
+
+if (args.Contains("--migrate"))
+{
+    using var scope = app.Services.CreateScope();
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    database.Database.Migrate();
+    return;
+}
 
 app.Run();
 

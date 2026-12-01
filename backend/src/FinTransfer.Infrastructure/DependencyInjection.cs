@@ -3,7 +3,9 @@ using FinTransfer.Application.Auth;
 using FinTransfer.Infrastructure.Accounts;
 using FinTransfer.Infrastructure.Auth;
 using FinTransfer.Infrastructure.Customers;
+using FinTransfer.Infrastructure.History;
 using FinTransfer.Infrastructure.Persistence;
+using FinTransfer.Infrastructure.Reports;
 using FinTransfer.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -45,6 +47,9 @@ public static class DependencyInjection
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<ITransactionService, TransactionService>();
+        services.AddScoped<HistoryService>();
+        services.AddScoped<IHistoryService>(provider => provider.GetRequiredService<HistoryService>());
+        services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IDatabaseSeeder, DatabaseSeeder>();
         return services;
     }
