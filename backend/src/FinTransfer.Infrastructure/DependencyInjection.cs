@@ -1,6 +1,8 @@
 using FinTransfer.Application.Abstractions;
 using FinTransfer.Application.Auth;
+using FinTransfer.Infrastructure.Accounts;
 using FinTransfer.Infrastructure.Auth;
+using FinTransfer.Infrastructure.Customers;
 using FinTransfer.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +36,8 @@ public static class DependencyInjection
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ICustomerService, CustomerService>();
+        services.AddScoped<IAccountService, AccountService>();
         services.AddScoped<IDatabaseSeeder, DatabaseSeeder>();
         return services;
     }
