@@ -4,7 +4,9 @@ using FinTransfer.Infrastructure.Accounts;
 using FinTransfer.Infrastructure.Auth;
 using FinTransfer.Infrastructure.Customers;
 using FinTransfer.Infrastructure.Persistence;
+using FinTransfer.Infrastructure.Transactions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -34,10 +36,15 @@ public static class DependencyInjection
             return services;
         }
 
-        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<AppDbContext>((provider, options) =>
+        {
+            options.UseNpgsql(connectionString);
+            options.AddInterceptors(provider.GetServices<DbCommandInterceptor>());
+        });
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ICustomerService, CustomerService>();
         services.AddScoped<IAccountService, AccountService>();
+        services.AddScoped<ITransactionService, TransactionService>();
         services.AddScoped<IDatabaseSeeder, DatabaseSeeder>();
         return services;
     }
