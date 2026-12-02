@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fintransfer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+      POSTGRES_DB: ${POSTGRES_DB:-fintransfer}
+    volumes:
+      - fintransfer_pg:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  migrator:
+    build:
+      context: ./backend
+    profiles: ["migrate"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-fintransfer};Username=${POSTGRES_USER:-fintransfer};Password=${POSTGRES_PASSWORD:-change-me-local-only}
+    command: ["dotnet", "FinTransfer.Api.dll", "--migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=${POSTGRES_DB:-fintransfer};Username=${POSTGRES_USER:-fintransfer};Password=${POSTGRES_PASSWORD:-change-me-local-only}
+      Jwt__Issuer: FinTransfer
+      Jwt__Audience: FinTransfer.Client
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-change-me-to-a-random-string-at-least-32-characters}
+    ports:
+      - "5088:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  fintransfer_pg:
