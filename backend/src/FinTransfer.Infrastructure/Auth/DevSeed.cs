@@ -1,7 +1,7 @@
 namespace FinTransfer.Infrastructure.Auth;
 
 /// <summary>
-/// Yalnızca Development ortamında açılan örnek kullanıcılar. Üretimde tohumlanmaz.
+/// Yalnızca Development ortamında açılan örnek kullanıcılar. Üretimde otomatik eklenmez.
 /// </summary>
 public static class DevSeed
 {

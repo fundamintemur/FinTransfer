@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>FinTransfer.Infrastructure</RootNamespace>
-    <Description>EF Core, PostgreSQL, parola özeti ve yenileme belirteci.</Description>
+    <Description>EF Core, PostgreSQL, parola özeti ve refresh token.</Description>
   </PropertyGroup>
 
   <ItemGroup>

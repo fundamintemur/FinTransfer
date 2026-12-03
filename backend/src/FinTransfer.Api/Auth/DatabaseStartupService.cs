@@ -42,7 +42,7 @@ public sealed class DatabaseStartupService : IHostedService
         }
         catch (Exception exception)
         {
-            _logger.LogError(exception, "Veritabanı tohumu yazılamadı. Trace için loga bakın.");
+            _logger.LogError(exception, "Başlangıç (seed) verileri yazılamadı. Trace için loga bakın.");
             throw;
         }
     }

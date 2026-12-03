@@ -107,7 +107,7 @@ Docker için ayrı migrator servisi vardır. O da aynı `--migrate` komutunu ça
 dotnet run --project backend/src/FinTransfer.Api --launch-profile http
 ```
 
-- Sağlık: [http://127.0.0.1:5088/health](http://127.0.0.1:5088/health)
+- Sağlık kontrolü: [http://127.0.0.1:5088/health](http://127.0.0.1:5088/health)
 - Swagger: [http://127.0.0.1:5088/swagger](http://127.0.0.1:5088/swagger)
 
 Swagger beş gruptadır: Auth, Customers, Accounts, Transactions, Reports.
@@ -122,7 +122,7 @@ npm run dev
 
 Arayüz: [http://127.0.0.1:43123](http://127.0.0.1:43123)
 
-Vite, `/api` ile başlayan çağrıları `http://127.0.0.1:5088` adresine iletir. Yenileme çerezinin yolu `/api/auth` olduğu için vekil bu önekle durur. `frontend/.env.example` içinde `VITE_API_BASE_URL` boş bırakılır.
+Vite, `/api` ile başlayan çağrıları `http://127.0.0.1:5088` adresine iletir. Refresh çerezinin yolu `/api/auth` olduğu için proxy bu önekle çalışır. `frontend/.env.example` içinde `VITE_API_BASE_URL` boş bırakılır.
 
 Üretim derlemesi:
 
@@ -133,7 +133,7 @@ npm run build
 
 ## Docker ile çalıştırma
 
-Kökte `.env.example` dosyasını `.env` yapın. Parolayı ve imza anahtarını yerelde değiştirin. Örnek değerler gerçek sır değildir.
+Kökte `.env.example` dosyasını `.env` yapın. Parolayı ve imza anahtarını yerelde değiştirin. Örnek değerler üretimde kullanılmamalıdır.
 
 ```bash
 cp .env.example .env
@@ -146,11 +146,11 @@ docker compose up -d api web
 - Swagger: [http://localhost:5088/swagger](http://localhost:5088/swagger)
 - Postgres konteyneri: `localhost:5432`
 
-`migrator` yalnız `--migrate` ile şemayı uygular ve durur. `api` açılışta migrate etmez. Development ortamında örnek kullanıcıları tohumlar. `web`, nginx ile tek sayfalık uygulamayı sunar ve `/api` isteklerini `api` servisine iletir.
+`migrator` yalnız `--migrate` ile şemayı uygular ve durur. `api` açılışta migrate etmez. Development ortamında örnek kullanıcıları otomatik ekler. `web`, nginx ile tek sayfalık uygulamayı sunar ve `/api` isteklerini `api` servisine iletir.
 
 Yerel PostgreSQL 5432 portunu kullanıyorsa Compose dosyasındaki sol tarafı değiştirin. Örneğin `"5433:5432"`.
 
-Üretimde `ASPNETCORE_ENVIRONMENT=Production` yapın, güçlü bir `Jwt__SigningKey` verin ve örneği kullanıcıları beklemeyin. Onlar yalnız Development tohumudur.
+Üretimde `ASPNETCORE_ENVIRONMENT=Production` yapın, güçlü bir `Jwt__SigningKey` verin ve örnek kullanıcıları beklemeyin. Onlar yalnız Development ortamının başlangıç verileridir.
 
 ## Testleri çalıştırma
 
@@ -173,7 +173,7 @@ Gruplar ayrıca `/swagger/auth/swagger.json`, `/swagger/customers/swagger.json`,
 
 ## Örnek test kullanıcıları
 
-Yalnızca `ASPNETCORE_ENVIRONMENT=Development` iken tohumlanır. Üretimde oluşmazlar. Parolalar düz metin olarak veritabanına yazılmaz.
+Yalnızca `ASPNETCORE_ENVIRONMENT=Development` iken otomatik eklenir. Üretimde oluşmazlar. Parolalar düz metin olarak veritabanına yazılmaz.
 
 | Rol | E-posta | Parola |
 | --- | --- | --- |

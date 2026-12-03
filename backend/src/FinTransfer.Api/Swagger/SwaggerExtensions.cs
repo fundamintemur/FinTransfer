@@ -26,7 +26,7 @@ public static class SwaggerExtensions
             {
                 Title = "FinTransfer Auth",
                 Version = "v1",
-                Description = "Kayıt, giriş, yenileme ve oturum. Erişim belirteci JWT'dir. Yenileme belirteci yalnızca HttpOnly çerezdedir.",
+                Description = "Kayıt, giriş, token yenileme ve oturum. Access token JWT'dir. Refresh token yalnızca HttpOnly çerezdedir.",
             });
             options.SwaggerDoc("customers", new OpenApiInfo
             {
@@ -127,12 +127,12 @@ public sealed class AuthOperationFilter : IOperationFilter
                 Example(operation, OpenApiMediaType(LoginExample()), "200", AccessExample(), "400", "401", "403");
                 break;
             case "Refresh":
-                DescribeCookie(operation, "Çerezdeki yenileme belirtecini döndürür ve eskisini iptal eder.");
-                Error(operation, "401", "refresh_invalid", "Yenileme belirteci geçersiz.");
+                DescribeCookie(operation, "Çerezdeki refresh token yenilenir ve eski token iptal edilir.");
+                Error(operation, "401", "refresh_invalid", "Refresh token geçersiz.");
                 Error(operation, "403", "csrf_header_required", "X-FinTransfer-Request başlığı 1 olmalıdır.");
                 break;
             case "Logout":
-                DescribeCookie(operation, "Çerezdeki yenileme belirtecini iptal eder ve çerezi temizler.");
+                DescribeCookie(operation, "Çerezdeki refresh token iptal edilir ve çerez temizlenir.");
                 Error(operation, "403", "csrf_header_required", "X-FinTransfer-Request başlığı 1 olmalıdır.");
                 break;
             case "Me":
@@ -183,7 +183,7 @@ public sealed class AuthOperationFilter : IOperationFilter
 
     private static void DescribeCookie(OpenApiOperation operation, string description)
     {
-        operation.Description = description + " Belirteç Set-Cookie: fintransfer_refresh ile gelir. Gövdeye yazılmaz.";
+        operation.Description = description + " Refresh token, Set-Cookie: fintransfer_refresh ile gelir. Gövdeye yazılmaz.";
     }
 
     private static void Error(OpenApiOperation operation, string status, string code, string detail)
