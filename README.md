@@ -146,11 +146,11 @@ docker compose up -d api web
 - Swagger: [http://localhost:5088/swagger](http://localhost:5088/swagger)
 - Postgres konteyneri: `localhost:5432`
 
-`migrator` yalnız `--migrate` ile şemayı uygular ve durur. `api` açılışta migrate etmez. Development ortamında örnek kullanıcıları tohumlar. `web`, nginx ile tek sayfalık uygulamayı sunar ve `/api` isteklerini `api` servisine iletir.
+`migrator` yalnız `--migrate` ile şemayı uygular ve durur. `api` açılışta migrate etmez. Development ortamında örnek kullanıcıları otomatik ekler. `web`, nginx ile tek sayfalık uygulamayı sunar ve `/api` isteklerini `api` servisine iletir.
 
 Yerel PostgreSQL 5432 portunu kullanıyorsa Compose dosyasındaki sol tarafı değiştirin. Örneğin `"5433:5432"`.
 
-Üretimde `ASPNETCORE_ENVIRONMENT=Production` yapın, güçlü bir `Jwt__SigningKey` verin ve örneği kullanıcıları beklemeyin. Onlar yalnız Development tohumudur.
+Üretimde `ASPNETCORE_ENVIRONMENT=Production` yapın, güçlü bir `Jwt__SigningKey` verin ve örnek kullanıcıları beklemeyin. Onlar yalnız Development ortamının başlangıç verileridir.
 
 ## Testleri çalıştırma
 
@@ -173,7 +173,7 @@ Gruplar ayrıca `/swagger/auth/swagger.json`, `/swagger/customers/swagger.json`,
 
 ## Örnek test kullanıcıları
 
-Yalnızca `ASPNETCORE_ENVIRONMENT=Development` iken tohumlanır. Üretimde oluşmazlar. Parolalar düz metin olarak veritabanına yazılmaz.
+Yalnızca `ASPNETCORE_ENVIRONMENT=Development` iken otomatik eklenir. Üretimde oluşmazlar. Parolalar düz metin olarak veritabanına yazılmaz.
 
 | Rol | E-posta | Parola |
 | --- | --- | --- |
