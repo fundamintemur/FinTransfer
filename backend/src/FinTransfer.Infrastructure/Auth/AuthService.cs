@@ -107,7 +107,7 @@ public sealed class AuthService : IAuthService
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
-            throw new AppException("refresh_invalid", "Yenileme belirteci geçersiz.");
+            throw new AppException("refresh_invalid", "Refresh token geçersiz.");
         }
 
         var now = _time.GetUtcNow();
@@ -115,19 +115,19 @@ public sealed class AuthService : IAuthService
         var existing = await _database.RefreshTokens.SingleOrDefaultAsync(token => token.TokenHash == hash, cancellationToken);
         if (existing is null)
         {
-            throw new AppException("refresh_invalid", "Yenileme belirteci geçersiz.");
+            throw new AppException("refresh_invalid", "Refresh token geçersiz.");
         }
 
         if (existing.RevokedAt is not null)
         {
             await RevokeActiveFamilyAsync(existing.CustomerId, now, cancellationToken);
-            _logger.LogWarning("İptal edilmiş yenileme belirteci yeniden geldi. CustomerId: {CustomerId}", existing.CustomerId);
-            throw new AppException("refresh_reused", "Yenileme belirteci yeniden kullanıldı. Oturum kapatıldı.");
+            _logger.LogWarning("İptal edilmiş refresh token yeniden geldi. CustomerId: {CustomerId}", existing.CustomerId);
+            throw new AppException("refresh_reused", "Refresh token yeniden kullanıldı. Oturum kapatıldı.");
         }
 
         if (!existing.IsActive(now))
         {
-            throw new AppException("refresh_invalid", "Yenileme belirteci geçersiz.");
+            throw new AppException("refresh_invalid", "Refresh token geçersiz.");
         }
 
         var customer = await _database.Customers.SingleOrDefaultAsync(item => item.Id == existing.CustomerId, cancellationToken);
@@ -135,7 +135,7 @@ public sealed class AuthService : IAuthService
         {
             existing.Revoke(now, null);
             await _database.SaveChangesAsync(cancellationToken);
-            throw new AppException("refresh_invalid", "Yenileme belirteci geçersiz.");
+            throw new AppException("refresh_invalid", "Refresh token geçersiz.");
         }
 
         var rawToken = _refreshTokens.Generate();

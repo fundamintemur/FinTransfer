@@ -107,7 +107,7 @@ Docker için ayrı migrator servisi vardır. O da aynı `--migrate` komutunu ça
 dotnet run --project backend/src/FinTransfer.Api --launch-profile http
 ```
 
-- Sağlık: [http://127.0.0.1:5088/health](http://127.0.0.1:5088/health)
+- Sağlık kontrolü: [http://127.0.0.1:5088/health](http://127.0.0.1:5088/health)
 - Swagger: [http://127.0.0.1:5088/swagger](http://127.0.0.1:5088/swagger)
 
 Swagger beş gruptadır: Auth, Customers, Accounts, Transactions, Reports.
@@ -122,7 +122,7 @@ npm run dev
 
 Arayüz: [http://127.0.0.1:43123](http://127.0.0.1:43123)
 
-Vite, `/api` ile başlayan çağrıları `http://127.0.0.1:5088` adresine iletir. Yenileme çerezinin yolu `/api/auth` olduğu için vekil bu önekle durur. `frontend/.env.example` içinde `VITE_API_BASE_URL` boş bırakılır.
+Vite, `/api` ile başlayan çağrıları `http://127.0.0.1:5088` adresine iletir. Refresh çerezinin yolu `/api/auth` olduğu için proxy bu önekle çalışır. `frontend/.env.example` içinde `VITE_API_BASE_URL` boş bırakılır.
 
 Üretim derlemesi:
 
@@ -133,7 +133,7 @@ npm run build
 
 ## Docker ile çalıştırma
 
-Kökte `.env.example` dosyasını `.env` yapın. Parolayı ve imza anahtarını yerelde değiştirin. Örnek değerler gerçek sır değildir.
+Kökte `.env.example` dosyasını `.env` yapın. Parolayı ve imza anahtarını yerelde değiştirin. Örnek değerler üretimde kullanılmamalıdır.
 
 ```bash
 cp .env.example .env

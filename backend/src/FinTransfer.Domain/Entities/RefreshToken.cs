@@ -28,12 +28,12 @@ public sealed class RefreshToken
     {
         if (customerId == Guid.Empty)
         {
-            throw new DomainException("customer_required", "Yenileme belirtecinin müşterisi olmalıdır.");
+            throw new DomainException("customer_required", "Refresh token bir müşteriye bağlı olmalıdır.");
         }
 
         if (expiresAt <= createdAt)
         {
-            throw new DomainException("refresh_expiry_invalid", "Yenileme belirtecinin süresi oluşturulmadan önce bitemez.");
+            throw new DomainException("refresh_expiry_invalid", "Refresh token süresi, oluşturulma zamanından önce bitemez.");
         }
 
         return new RefreshToken
@@ -50,7 +50,7 @@ public sealed class RefreshToken
     {
         if (RevokedAt is not null)
         {
-            throw new DomainException("refresh_already_revoked", "Yenileme belirteci zaten iptal edilmiş.");
+            throw new DomainException("refresh_already_revoked", "Refresh token zaten iptal edilmiş.");
         }
 
         RevokedAt = now;

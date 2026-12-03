@@ -59,7 +59,7 @@ public static class ApiSecurityExtensions
                             StatusCodes.Status401Unauthorized,
                             "unauthorized",
                             "Kimlik doğrulanamadı.",
-                            "Erişim belirteci yok veya geçersiz.");
+                            "Access token yok veya geçersiz.");
                         await ProblemCatalog.WriteAsync(context.HttpContext, problem, context.HttpContext.RequestAborted);
                     },
                     OnForbidden = async context =>

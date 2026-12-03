@@ -187,7 +187,7 @@ public sealed class TransactionService : ITransactionService
                 var raced = await FindExistingAsync(actorId, key, cancellationToken);
                 if (raced is null)
                 {
-                    throw new AppException("concurrency_conflict", "İşlem yarıştı. Aynı Idempotency-Key ile yeniden deneyin.");
+                    throw new AppException("concurrency_conflict", "Eşzamanlı işlem çakışması oluştu. Aynı Idempotency-Key ile yeniden deneyin.");
                 }
 
                 return Replay(raced, hash);
