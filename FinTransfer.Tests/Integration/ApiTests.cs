@@ -72,19 +72,19 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     {
         var alice = await api.CustomerClientAsync();
         var bob = await api.CustomerClientAsync();
-        var from = await alice.OpenAccountAsync();
-        var to = await bob.OpenAccountAsync();
-        await alice.FundAsync(from.Id, 100);
+        var aliceAccount = await alice.OpenAccountAsync();
+        var bobAccount = await bob.OpenAccountAsync();
+        await alice.FundAsync(aliceAccount.Id, 100);
 
         var response = await alice.MoneyAsync("transfer",
-            new { sourceAccountId = from.Id, destinationAccountNumber = to.AccountNumber, amount = 30 });
+            new { sourceAccountId = aliceAccount.Id, destinationAccountNumber = bobAccount.AccountNumber, amount = 30 });
 
         var transaction = await response.ReadAsync<TransactionResponse>();
-        Assert.Equal(from.Id, Assert.Single(transaction.Entries).AccountId);
-        Assert.Equal(70m, await alice.BalanceAsync(from.Id));
-        Assert.Equal(30m, await bob.BalanceAsync(to.Id));
+        Assert.Equal(aliceAccount.Id, Assert.Single(transaction.Entries).AccountId);
+        Assert.Equal(70m, await alice.BalanceAsync(aliceAccount.Id));
+        Assert.Equal(30m, await bob.BalanceAsync(bobAccount.Id));
         var seenByBob = await bob.GetAsync<TransactionResponse>($"/api/transactions/{transaction.Id}", true);
-        Assert.Equal(to.Id, Assert.Single(seenByBob.Entries).AccountId);
+        Assert.Equal(bobAccount.Id, Assert.Single(seenByBob.Entries).AccountId);
     }
 
     [Theory]
@@ -115,10 +115,10 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var responses = await Task.WhenAll(Enumerable.Range(0, 10)
             .Select(_ => client.MoneyAsync("deposit", new { accountId = account.Id, amount = 25 }, key)));
 
-        Assert.All(responses, r => Assert.True(r.IsSuccessStatusCode));
-        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.All(responses, response => Assert.True(response.IsSuccessStatusCode));
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
         var ids = new List<Guid>();
-        foreach (var r in responses) ids.Add((await r.ReadAsync<TransactionResponse>()).Id);
+        foreach (var response in responses) ids.Add((await response.ReadAsync<TransactionResponse>()).Id);
         Assert.Single(ids.Distinct());
         Assert.Equal(25m, await client.BalanceAsync(account.Id));
     }
@@ -146,8 +146,8 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         var responses = await Task.WhenAll(Enumerable.Range(0, 20)
             .Select(_ => client.MoneyAsync("withdraw", new { accountId = account.Id, amount = 10 })));
 
-        Assert.Equal(10, responses.Count(r => r.StatusCode == HttpStatusCode.Created));
-        Assert.Equal(10, responses.Count(r => r.StatusCode == HttpStatusCode.UnprocessableEntity));
+        Assert.Equal(10, responses.Count(response => response.StatusCode == HttpStatusCode.Created));
+        Assert.Equal(10, responses.Count(response => response.StatusCode == HttpStatusCode.UnprocessableEntity));
         Assert.Equal(0m, await client.BalanceAsync(account.Id));
     }
 
@@ -155,20 +155,20 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Opposite_transfers_do_not_deadlock_and_preserve_total()
     {
         var client = await api.CustomerClientAsync();
-        var a = await client.OpenAccountAsync();
-        var b = await client.OpenAccountAsync();
-        await client.FundAsync(a.Id, 500);
-        await client.FundAsync(b.Id, 500);
+        var accountA = await client.OpenAccountAsync();
+        var accountB = await client.OpenAccountAsync();
+        await client.FundAsync(accountA.Id, 500);
+        await client.FundAsync(accountB.Id, 500);
 
         var responses = await Task.WhenAll(Enumerable.Range(0, 30).Select(i => client.MoneyAsync("transfer", new
         {
-            sourceAccountId = i % 2 == 0 ? a.Id : b.Id,
-            destinationAccountNumber = i % 2 == 0 ? b.AccountNumber : a.AccountNumber,
+            sourceAccountId = i % 2 == 0 ? accountA.Id : accountB.Id,
+            destinationAccountNumber = i % 2 == 0 ? accountB.AccountNumber : accountA.AccountNumber,
             amount = 5
         })));
 
-        Assert.All(responses, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
-        Assert.Equal(1000m, await client.BalanceAsync(a.Id) + await client.BalanceAsync(b.Id));
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        Assert.Equal(1000m, await client.BalanceAsync(accountA.Id) + await client.BalanceAsync(accountB.Id));
     }
 
     [Fact]
@@ -263,11 +263,11 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Period_report_does_not_double_count_own_transfers(string period)
     {
         var client = await api.CustomerClientAsync();
-        var a = await client.OpenAccountAsync();
-        var b = await client.OpenAccountAsync();
-        await client.FundAsync(a.Id, 100);
+        var accountA = await client.OpenAccountAsync();
+        var accountB = await client.OpenAccountAsync();
+        await client.FundAsync(accountA.Id, 100);
         await client.MoneyAsync("transfer",
-            new { sourceAccountId = a.Id, destinationAccountNumber = b.AccountNumber, amount = 40 });
+            new { sourceAccountId = accountA.Id, destinationAccountNumber = accountB.AccountNumber, amount = 40 });
 
         var report = await client.GetAsync<PeriodReportResponse>($"/api/reports/{period}", true);
 
@@ -296,16 +296,16 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
     public async Task Database_error_rolls_back_the_whole_transfer()
     {
         var client = await api.CustomerClientAsync();
-        var a = await client.OpenAccountAsync();
-        var b = await client.OpenAccountAsync();
-        await client.FundAsync(a.Id, 100);
+        var accountA = await client.OpenAccountAsync();
+        var accountB = await client.OpenAccountAsync();
+        await client.FundAsync(accountA.Id, 100);
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         // Yalnızca bu testin alıcı hesabına alacak satırı yazılırken hata üretir.
         var trigger = $"""
             CREATE FUNCTION test_fail() RETURNS trigger LANGUAGE plpgsql AS $f$
             BEGIN
-              IF NEW."AccountId" = '{b.Id}' THEN RAISE EXCEPTION 'test'; END IF;
+              IF NEW."AccountId" = '{accountB.Id}' THEN RAISE EXCEPTION 'test'; END IF;
               RETURN NEW;
             END $f$;
             CREATE TRIGGER "TR_TestFail" BEFORE INSERT ON "TransactionEntries"
@@ -315,13 +315,13 @@ public class ApiTests(ApiFixture api) : IClassFixture<ApiFixture>
         try
         {
             var response = await client.MoneyAsync("transfer",
-                new { sourceAccountId = a.Id, destinationAccountNumber = b.AccountNumber, amount = 50 });
+                new { sourceAccountId = accountA.Id, destinationAccountNumber = accountB.AccountNumber, amount = 50 });
 
             Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-            Assert.Equal(100m, await client.BalanceAsync(a.Id));
-            Assert.Equal(0m, await client.BalanceAsync(b.Id));
+            Assert.Equal(100m, await client.BalanceAsync(accountA.Id));
+            Assert.Equal(0m, await client.BalanceAsync(accountB.Id));
             var failed = await client.GetAsync<PagedResponse<TransactionResponse>>(
-                $"/api/transactions?status=Failed&accountId={a.Id}", true);
+                $"/api/transactions?status=Failed&accountId={accountA.Id}", true);
             Assert.StartsWith("Sistem hatası", Assert.Single(failed.Items).FailureReason);
         }
         finally

@@ -59,11 +59,11 @@ public class HelperTests
     [Fact]
     public void Currencies_are_never_added_together()
     {
-        var a = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
         var summary = ReportCalculator.Calculate(
         [
-            Row(TransactionType.Deposit, 5, null, a),
-            Row(TransactionType.Deposit, 7, null, a, currency: "USD")
+            Row(TransactionType.Deposit, 5, null, accountId),
+            Row(TransactionType.Deposit, 7, null, accountId, currency: "USD")
         ], _ => true);
         Assert.Equal(2, summary.Totals.Count);
     }
