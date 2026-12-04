@@ -9,9 +9,9 @@ public static class MoneyRules
     /// <summary>Tutar geçerliyse null, değilse hata mesajı döner.</summary>
     public static string? ValidateAmount(decimal amount)
     {
-        if (amount <= 0) return "Tutar sıfırdan büyük olmalıdır.";
-        if (amount > MaxAmount) return "Tutar tek işlem sınırını aşıyor.";
-        if (decimal.Round(amount, 2) != amount) return "Tutar en fazla 2 ondalık basamak içerebilir.";
+        if (amount <= 0) return "Tutar sıfırdan büyük olmalı.";
+        if (amount > MaxAmount) return "Tutar, tek işlemde izin verilen üst sınırı aşıyor.";
+        if (decimal.Round(amount, 2) != amount) return "Tutarda virgülden sonra en fazla 2 basamak olabilir.";
         return null;
     }
 }

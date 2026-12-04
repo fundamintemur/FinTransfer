@@ -18,37 +18,37 @@ public class AuthService(AppDbContext db, IPasswordHasher<User> hasher, IOptions
     private static readonly Lazy<string> DummyHash =
         new(() => new PasswordHasher<User>().HashPassword(new User(), Guid.NewGuid().ToString()));
 
-    /// <summary>Yeni müşteri + Customer rolünde kullanıcı oluşturur ve token döner.</summary>
-    public async Task<AuthResponse> RegisterAsync(RegisterRequest r, CancellationToken ct)
+    public async Task<AuthResponse> RegisterAsync(RegisterRequest registerRequest, CancellationToken ct)
     {
-        var email = r.Email.Trim().ToLowerInvariant();
+        var email = registerRequest.Email.Trim().ToLowerInvariant();
         // Önceden açılmış bir müşteri kaydı e-posta doğrulaması olmadan sahiplenilemez.
         if (await db.Users.AnyAsync(u => u.Email == email, ct) || await db.Customers.AnyAsync(c => c.Email == email, ct))
-            throw ApiException.Conflict("Bu e-posta ile kayıt oluşturulamıyor.");
+            throw ApiException.Conflict("Bu e-posta adresiyle kayıt oluşturulamadı.");
 
         var customer = new Customer
         {
-            FirstName = r.FirstName.Trim(), LastName = r.LastName.Trim(), Email = email, Phone = r.Phone?.Trim()
+            FirstName = registerRequest.FirstName.Trim(), LastName = registerRequest.LastName.Trim(), Email = email,
+            Phone = registerRequest.Phone?.Trim()
         };
         var user = new User { Email = email, Role = UserRole.Customer, CustomerId = customer.Id, Customer = customer };
-        user.PasswordHash = hasher.HashPassword(user, r.Password);
+        user.PasswordHash = hasher.HashPassword(user, registerRequest.Password);
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
         return CreateToken(user);
     }
 
-    // JWT giriş: e-posta ve şifre doğruysa imzalı bir token üretilir. Sonraki istekler bu token ile tanınır.
-    public async Task<AuthResponse> LoginAsync(LoginRequest r, CancellationToken ct)
+    public async Task<AuthResponse> LoginAsync(LoginRequest loginRequest, CancellationToken ct)
     {
-        var email = r.Email.Trim().ToLowerInvariant();
+        var email = loginRequest.Email.Trim().ToLowerInvariant();
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == email, ct);
-        var result = hasher.VerifyHashedPassword(user ?? new User(), user?.PasswordHash ?? DummyHash.Value, r.Password);
-        if (user is null || result == PasswordVerificationResult.Failed)
+        var passwordCheck = hasher.VerifyHashedPassword(user ?? new User(), user?.PasswordHash ?? DummyHash.Value,
+            loginRequest.Password);
+        if (user is null || passwordCheck == PasswordVerificationResult.Failed)
             throw new ApiException(401, "E-posta veya şifre hatalı.");
         return CreateToken(user);
     }
 
-    // Token içinde kullanıcı id, e-posta, rol (Admin/Customer) ve varsa customerId vardır. Sunucu Jwt:Key ile imzalar.
+    // customerId claim'i yalnızca müşteri kullanıcılarında bulunur; Admin token'ında olmaz.
     private AuthResponse CreateToken(User user)
     {
         var jwt = options.Value;

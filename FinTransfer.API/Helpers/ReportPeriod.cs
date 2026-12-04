@@ -22,6 +22,6 @@ public record ReportPeriod(DateOnly StartDate, DateOnly EndDate, DateTime StartU
         return new ReportPeriod(start, endExclusive.AddDays(-1), ToUtc(start, zone), ToUtc(endExclusive, zone));
     }
 
-    private static DateTime ToUtc(DateOnly d, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTimeToUtc(d.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), zone);
+    private static DateTime ToUtc(DateOnly day, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified), zone);
 }

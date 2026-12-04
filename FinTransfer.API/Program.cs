@@ -17,13 +17,13 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 {
     var connection = services.GetRequiredService<IConfiguration>().GetConnectionString("Default");
     if (string.IsNullOrWhiteSpace(connection))
-        throw new InvalidOperationException("ConnectionStrings__Default ortam değişkeni tanımlanmalıdır.");
+        throw new InvalidOperationException("ConnectionStrings__Default tanımlı değil; ortam değişkeni olarak verin.");
     options.UseNpgsql(connection);
 });
 
 builder.Services.AddOptions<JwtOptions>()
     .Bind(builder.Configuration.GetSection("Jwt"))
-    .Validate(o => o.KeyBytes.Length >= 32, "Jwt__Key en az 32 bayt olmalıdır.")
+    .Validate(jwtOptions => jwtOptions.KeyBytes.Length >= 32, "Jwt__Key en az 32 bayt uzunluğunda olmalı.")
     .ValidateOnStart();
 
 // JWT doğrulama: gelen Bearer token'ın imzası, yayıncısı ve süresi kontrol edilir. "role" claim'i yetki için kullanılır.
@@ -68,11 +68,11 @@ builder.Services.AddScoped<TransactionQueryService>();
 builder.Services.AddScoped<ReportService>();
 
 builder.Services.AddControllers()
-    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    .AddJsonOptions(jsonOptions => jsonOptions.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
-builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-    p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Idempotent-Replayed")));
+builder.Services.AddCors(cors => cors.AddDefaultPolicy(policy =>
+    policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Idempotent-Replayed")));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>

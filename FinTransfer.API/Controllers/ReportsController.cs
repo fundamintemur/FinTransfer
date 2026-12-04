@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FinTransfer.API.Controllers;
 
-// Günlük / haftalık / aylık özet raporlar. Transfer iki kez sayılmaz; kapsam içi transferler "iç hacme" yazılır.
+// Transfer iki kez sayılmaz; kapsam içi transferler iç hacme yazılır (ayrıntısı ReportCalculator'da).
 [Route("api/reports")]
 public class ReportsController(ReportService reports) : ApiControllerBase
 {

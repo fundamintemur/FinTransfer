@@ -22,19 +22,17 @@ public class TransactionService(AppDbContext db, TransactionQueryService queries
     private record Command(TransactionType Type, Guid? SourceId, Guid? DestinationId, decimal Amount,
         string? Description, string Key, string Hash);
 
-    // Para yatırma: seçilen hesabın bakiyesi artar. Deftere Credit (alacak) satırı yazılır.
-    public Task<OperationResult> DepositAsync(MoneyRequest r, string? key, CurrentUser user, CancellationToken ct) =>
-        SingleAccountAsync(TransactionType.Deposit, r, key, user, ct);
+    public Task<OperationResult> DepositAsync(MoneyRequest depositRequest, string? idempotencyKey, CurrentUser user, CancellationToken ct) =>
+        SingleAccountAsync(TransactionType.Deposit, depositRequest, idempotencyKey, user, ct);
 
-    // Para çekme: bakiyeden düşer (Debit). Yetersiz bakiyede işlem Failed kaydedilir, bakiye değişmez.
-    public Task<OperationResult> WithdrawAsync(MoneyRequest r, string? key, CurrentUser user, CancellationToken ct) =>
-        SingleAccountAsync(TransactionType.Withdraw, r, key, user, ct);
+    public Task<OperationResult> WithdrawAsync(MoneyRequest withdrawRequest, string? idempotencyKey, CurrentUser user, CancellationToken ct) =>
+        SingleAccountAsync(TransactionType.Withdraw, withdrawRequest, idempotencyKey, user, ct);
 
-    private async Task<OperationResult> SingleAccountAsync(TransactionType type, MoneyRequest r, string? key,
-        CurrentUser user, CancellationToken ct)
+    private async Task<OperationResult> SingleAccountAsync(TransactionType type, MoneyRequest moneyRequest,
+        string? idempotencyKey, CurrentUser user, CancellationToken ct)
     {
-        var (amount, validKey, description) = Validate(r.Amount, key, r.Description);
-        var accountId = r.AccountId!.Value;
+        var (amount, validKey, description) = Validate(moneyRequest.Amount, idempotencyKey, moneyRequest.Description);
+        var accountId = moneyRequest.AccountId!.Value;
         await EnsureOwnsAccountAsync(accountId, user, ct);
 
         var isDeposit = type == TransactionType.Deposit;
@@ -43,31 +41,31 @@ public class TransactionService(AppDbContext db, TransactionQueryService queries
         return await ExecuteAsync(command, user, ct);
     }
 
-    // Para transferi: gönderen hesaptan düşer, alıcı hesaba ekler. İkisi aynı transaction içinde yapılır; biri hata verirse hiçbiri kaydedilmez.
-    public async Task<OperationResult> TransferAsync(TransferRequest r, string? key, CurrentUser user, CancellationToken ct)
+    public async Task<OperationResult> TransferAsync(TransferRequest transferRequest, string? idempotencyKey, CurrentUser user,
+        CancellationToken ct)
     {
-        var (amount, validKey, description) = Validate(r.Amount, key, r.Description);
-        var sourceId = r.SourceAccountId!.Value;
+        var (amount, validKey, description) = Validate(transferRequest.Amount, idempotencyKey, transferRequest.Description);
+        var sourceId = transferRequest.SourceAccountId!.Value;
         await EnsureOwnsAccountAsync(sourceId, user, ct);
 
         // Hedef yoksa da işlem "Failed" olarak kaydedilir.
         var destinationId = await db.Accounts.AsNoTracking()
-            .Where(a => a.AccountNumber == r.DestinationAccountNumber)
+            .Where(a => a.AccountNumber == transferRequest.DestinationAccountNumber)
             .Select(a => (Guid?)a.Id).FirstOrDefaultAsync(ct);
 
         var command = new Command(TransactionType.Transfer, sourceId, destinationId, amount, description, validKey,
-            RequestHasher.Hash("Transfer", sourceId, r.DestinationAccountNumber, amount, description));
+            RequestHasher.Hash("Transfer", sourceId, transferRequest.DestinationAccountNumber, amount, description));
         return await ExecuteAsync(command, user, ct);
     }
 
-    // Doğrulama: tutar sıfırdan büyük ve en fazla 2 ondalık olmalı; Idempotency-Key başlığı zorunludur.
-    private static (decimal, string, string?) Validate(decimal? amount, string? key, string? description)
+    // Idempotency-Key olmadan işlem kabul edilmez; tekrar gönderilen istekler bu anahtarla ayıklanır.
+    private static (decimal, string, string?) Validate(decimal? amount, string? idempotencyKey, string? description)
     {
         var error = MoneyRules.ValidateAmount(amount ?? 0);
         if (error is not null) throw ApiException.BadRequest(error);
-        key = key?.Trim();
+        var key = idempotencyKey?.Trim();
         if (string.IsNullOrEmpty(key) || key.Length > 100)
-            throw ApiException.BadRequest("Idempotency-Key başlığı zorunludur (en fazla 100 karakter).");
+            throw ApiException.BadRequest("İstek başlığında Idempotency-Key göndermelisiniz (en fazla 100 karakter).");
         return (amount!.Value, key, string.IsNullOrWhiteSpace(description) ? null : description.Trim());
     }
 
@@ -81,7 +79,7 @@ public class TransactionService(AppDbContext db, TransactionQueryService queries
         if (ownerId is null || !user.CanAccessCustomer(ownerId.Value)) throw ApiException.NotFound("Hesap");
     }
 
-    private async Task<OperationResult> ExecuteAsync(Command cmd, CurrentUser user, CancellationToken ct)
+    private async Task<OperationResult> ExecuteAsync(Command command, CurrentUser user, CancellationToken ct)
     {
         try
         {
@@ -90,40 +88,40 @@ public class TransactionService(AppDbContext db, TransactionQueryService queries
 
             // Idempotency: aynı kullanıcı aynı anahtarı tekrar gönderirse yeni işlem açılmaz, ilk kayıt döner.
             // Aynı kullanıcı + anahtar ile eşzamanlı gelen istekler burada sıraya girer.
-            var lockName = $"{user.UserId}:{cmd.Key}";
+            var lockName = $"{user.UserId}:{command.Key}";
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"SELECT pg_advisory_xact_lock(hashtextextended({lockName}, 0))", ct);
 
             var existing = await db.Transactions.AsNoTracking()
-                .Where(t => t.InitiatedByUserId == user.UserId && t.IdempotencyKey == cmd.Key)
+                .Where(t => t.InitiatedByUserId == user.UserId && t.IdempotencyKey == command.Key)
                 .Select(t => new { t.Id, t.RequestHash }).FirstOrDefaultAsync(ct);
             if (existing is not null)
             {
-                if (existing.RequestHash != cmd.Hash)
-                    throw ApiException.Conflict("Bu Idempotency-Key farklı bir istek için kullanılmış.");
+                if (existing.RequestHash != command.Hash)
+                    throw ApiException.Conflict("Bu Idempotency-Key daha önce farklı bir istekte kullanılmış.");
                 await tx.CommitAsync(ct);
                 return new OperationResult(await queries.GetAsync(existing.Id, user, ct), Replayed: true);
             }
 
-            var accounts = await LockAccountsAsync(cmd, ct);
-            var source = cmd.SourceId is { } s ? accounts[s] : null;
-            var destination = cmd.DestinationId is { } d ? accounts[d] : null;
+            var lockedAccounts = await LockAccountsAsync(command, ct);
+            var source = command.SourceId is { } sourceId ? lockedAccounts[sourceId] : null;
+            var destination = command.DestinationId is { } destinationId ? lockedAccounts[destinationId] : null;
 
-            var failure = CheckRules(cmd, source, destination);
-            var record = NewRecord(cmd, user, (source ?? destination)!.Currency, failure);
+            var failure = CheckRules(command, source, destination);
+            var record = NewRecord(command, user, (source ?? destination)!.Currency, failure);
 
             // Çift kayıt (double-entry): çıkış Debit, giriş Credit. İkisi birlikte kaydedilir ki muhasebe dengesi bozulmasın.
             if (failure is null)
             {
                 if (source is not null)
                 {
-                    source.Balance -= cmd.Amount;
-                    record.Entries.Add(Entry(source, EntryDirection.Debit, cmd.Amount));
+                    source.Balance -= command.Amount;
+                    record.Entries.Add(Entry(source, EntryDirection.Debit, command.Amount));
                 }
                 if (destination is not null)
                 {
-                    destination.Balance += cmd.Amount;
-                    record.Entries.Add(Entry(destination, EntryDirection.Credit, cmd.Amount));
+                    destination.Balance += command.Amount;
+                    record.Entries.Add(Entry(destination, EntryDirection.Credit, command.Amount));
                 }
             }
 
@@ -135,34 +133,34 @@ public class TransactionService(AppDbContext db, TransactionQueryService queries
         catch (Exception ex) when (ex is not ApiException and not OperationCanceledException)
         {
             // "await using" sayesinde transaction bu noktada geri alınmıştır.
-            logger.LogError(ex, "{Type} işlemi başarısız oldu", cmd.Type);
-            await TryRecordSystemFailureAsync(cmd, user);
+            logger.LogError(ex, "{Type} işlemi başarısız oldu", command.Type);
+            await TryRecordSystemFailureAsync(command, user);
             throw;
         }
     }
 
-    private async Task<Dictionary<Guid, Account>> LockAccountsAsync(Command cmd, CancellationToken ct)
+    private async Task<Dictionary<Guid, Account>> LockAccountsAsync(Command command, CancellationToken ct)
     {
         // FOR UPDATE: aynı anda iki işlem aynı hesabı değiştiremesin diye satırı kilitliyoruz (race condition önlemi).
         // A→B ve B→A transferleri aynı sırayla kilitlediği için birbirini beklemede bırakmaz.
-        var ids = new[] { cmd.SourceId, cmd.DestinationId }
+        var ids = new[] { command.SourceId, command.DestinationId }
             .Where(id => id.HasValue).Select(id => id!.Value).Distinct().Order().ToList();
 
-        var result = new Dictionary<Guid, Account>();
+        var locked = new Dictionary<Guid, Account>();
         foreach (var id in ids)
         {
-            var rows = await db.Accounts
+            var found = await db.Accounts
                 .FromSqlInterpolated($"""SELECT * FROM "Accounts" WHERE "Id" = {id} FOR UPDATE""")
                 .ToListAsync(ct);
-            result[id] = rows.Single();
+            locked[id] = found.Single();
         }
-        return result;
+        return locked;
     }
 
     // Kurallar kilit altındaki güncel bakiyeyle kontrol edilir. İhlalde Failed kaydı yazılır, bakiye değişmez.
-    private static string? CheckRules(Command cmd, Account? source, Account? destination)
+    private static string? CheckRules(Command command, Account? source, Account? destination)
     {
-        if (cmd.Type == TransactionType.Transfer)
+        if (command.Type == TransactionType.Transfer)
         {
             if (destination is null) return "Alıcı hesap bulunamadı.";
             if (source!.Id == destination.Id) return "Aynı hesaba transfer yapılamaz.";
@@ -170,27 +168,27 @@ public class TransactionService(AppDbContext db, TransactionQueryService queries
         }
         if (source is { IsActive: false }) return "Gönderen hesap pasif.";
         if (destination is { IsActive: false }) return "Alıcı hesap pasif.";
-        if (source is not null && source.Balance < cmd.Amount) return "Yetersiz bakiye.";
+        if (source is not null && source.Balance < command.Amount) return "Yetersiz bakiye.";
         return null;
     }
 
-    private static Transaction NewRecord(Command cmd, CurrentUser user, string currency, string? failure)
+    private static Transaction NewRecord(Command command, CurrentUser user, string currency, string? failure)
     {
         var now = DateTime.UtcNow;
         return new Transaction
         {
             ReferenceNumber = NumberGenerator.TransactionReference(now),
-            Type = cmd.Type,
+            Type = command.Type,
             Status = failure is null ? TransactionStatus.Completed : TransactionStatus.Failed,
-            Amount = cmd.Amount,
+            Amount = command.Amount,
             Currency = currency,
-            SourceAccountId = cmd.SourceId,
-            DestinationAccountId = cmd.DestinationId,
-            Description = cmd.Description,
+            SourceAccountId = command.SourceId,
+            DestinationAccountId = command.DestinationId,
+            Description = command.Description,
             FailureReason = failure,
             InitiatedByUserId = user.UserId,
-            IdempotencyKey = cmd.Key,
-            RequestHash = cmd.Hash,
+            IdempotencyKey = command.Key,
+            RequestHash = command.Hash,
             CreatedAt = now
         };
     }
@@ -198,19 +196,19 @@ public class TransactionService(AppDbContext db, TransactionQueryService queries
     private static TransactionEntry Entry(Account account, EntryDirection direction, decimal amount) =>
         new() { AccountId = account.Id, Direction = direction, Amount = amount, BalanceAfter = account.Balance };
 
-    private async Task TryRecordSystemFailureAsync(Command cmd, CurrentUser user)
+    private async Task TryRecordSystemFailureAsync(Command command, CurrentUser user)
     {
         try
         {
             db.ChangeTracker.Clear();
             // Commit sunucuda başarılı olup yanıt kaybolduysa sahte "Failed" kaydı yazma.
-            if (await db.Transactions.AnyAsync(t => t.InitiatedByUserId == user.UserId && t.IdempotencyKey == cmd.Key))
+            if (await db.Transactions.AnyAsync(t => t.InitiatedByUserId == user.UserId && t.IdempotencyKey == command.Key))
                 return;
 
-            var accountId = cmd.SourceId ?? cmd.DestinationId;
+            var accountId = command.SourceId ?? command.DestinationId;
             var currency = await db.Accounts.AsNoTracking().Where(a => a.Id == accountId)
                 .Select(a => a.Currency).FirstAsync();
-            var record = NewRecord(cmd, user, currency, "Sistem hatası nedeniyle işlem tamamlanamadı.");
+            var record = NewRecord(command, user, currency, "Sistem hatası nedeniyle işlem tamamlanamadı.");
             // Anahtar boş bırakılır ki istemci aynı anahtarla güvenle tekrar deneyebilsin.
             record.IdempotencyKey = null;
             record.RequestHash = null;

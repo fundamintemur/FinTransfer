@@ -21,10 +21,10 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
         {
             var (status, message) = ex switch
             {
-                ApiException api => (api.StatusCode, api.Message),
+                ApiException apiException => (apiException.StatusCode, apiException.Message),
                 DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } }
                     => (409, "Bu değerle bir kayıt zaten var."),
-                _ => (500, "Beklenmeyen bir hata oluştu.")
+                _ => (500, "Beklenmedik bir sorun oluştu, lütfen tekrar deneyin.")
             };
             if (status == 500) logger.LogError(ex, "İşlenmeyen hata");
 

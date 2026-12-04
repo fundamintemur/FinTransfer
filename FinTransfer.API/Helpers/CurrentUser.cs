@@ -15,8 +15,8 @@ public record CurrentUser(Guid UserId, UserRole Role, Guid? CustomerId)
     {
         if (!Guid.TryParse(principal.FindFirstValue("sub"), out var userId) ||
             !Enum.TryParse<UserRole>(principal.FindFirstValue("role"), out var role))
-            throw new ApiException(401, "Geçersiz oturum.");
-        Guid? customerId = Guid.TryParse(principal.FindFirstValue("customerId"), out var c) ? c : null;
+            throw new ApiException(401, "Oturum geçersiz, lütfen yeniden giriş yapın.");
+        Guid? customerId = Guid.TryParse(principal.FindFirstValue("customerId"), out var parsedCustomerId) ? parsedCustomerId : null;
         return new CurrentUser(userId, role, customerId);
     }
 }

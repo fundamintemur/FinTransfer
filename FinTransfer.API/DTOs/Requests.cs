@@ -11,7 +11,7 @@ public class RegisterRequest
     [StringLength(30)] public string? Phone { get; set; }
 
     [Required, StringLength(128, MinimumLength = 8)]
-    [RegularExpression(@"^(?=.*\p{L})(?=.*\d).+$", ErrorMessage = "Şifre en az bir harf ve bir rakam içermelidir.")]
+    [RegularExpression(@"^(?=.*\p{L})(?=.*\d).+$", ErrorMessage = "Şifrede en az bir harf ve bir rakam olmalı.")]
     public string Password { get; set; } = "";
 }
 
@@ -31,7 +31,7 @@ public class CustomerRequest
 
 public class CreateAccountRequest
 {
-    /// <summary>Yalnızca Admin için zorunlu. Müşteri her zaman kendi adına hesap açar.</summary>
+    // Yalnızca Admin gönderir; müşteri her zaman kendi adına hesap açar.
     public Guid? CustomerId { get; set; }
     [Required, StringLength(3, MinimumLength = 3)] public string Currency { get; set; } = "TRY";
 }
@@ -51,7 +51,7 @@ public class MoneyRequest
 public class TransferRequest
 {
     [Required] public Guid? SourceAccountId { get; set; }
-    [Required, RegularExpression(@"^\d{16}$", ErrorMessage = "Hesap numarası 16 haneli olmalıdır.")]
+    [Required, RegularExpression(@"^\d{16}$", ErrorMessage = "Hesap numarası 16 haneden oluşmalı.")]
     public string DestinationAccountNumber { get; set; } = "";
     [Required] public decimal? Amount { get; set; }
     [StringLength(250)] public string? Description { get; set; }

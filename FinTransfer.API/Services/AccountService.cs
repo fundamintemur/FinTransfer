@@ -13,9 +13,9 @@ public class AccountService(AppDbContext db)
     {
         var query = db.Accounts.AsNoTracking().Include(a => a.Customer).AsQueryable();
         if (!user.IsAdmin) query = query.Where(a => a.CustomerId == user.CustomerId);
-        if (customerId is { } id) query = query.Where(a => a.CustomerId == id);
-        var items = await query.OrderBy(a => a.CreatedAt).ToListAsync(ct);
-        return items.Select(Map).ToList();
+        if (customerId is { } ownerId) query = query.Where(a => a.CustomerId == ownerId);
+        var accountList = await query.OrderBy(a => a.CreatedAt).ToListAsync(ct);
+        return accountList.Select(Map).ToList();
     }
 
     public async Task<AccountResponse> GetAsync(Guid id, CurrentUser user, CancellationToken ct)
@@ -25,18 +25,17 @@ public class AccountService(AppDbContext db)
         return Map(account);
     }
 
-    // Yeni hesap sıfır bakiyeyle açılır; 16 haneli benzersiz hesap numarası üretilir.
-    public async Task<AccountResponse> CreateAsync(CreateAccountRequest r, CurrentUser user, CancellationToken ct)
+    public async Task<AccountResponse> CreateAsync(CreateAccountRequest accountRequest, CurrentUser user, CancellationToken ct)
     {
-        var customerId = r.CustomerId ?? user.CustomerId
-            ?? throw ApiException.BadRequest("customerId zorunludur.");
+        var customerId = accountRequest.CustomerId ?? user.CustomerId
+            ?? throw ApiException.BadRequest("Hesap açmak için customerId göndermelisiniz.");
         if (!user.CanAccessCustomer(customerId) ||
             !await db.Customers.AnyAsync(c => c.Id == customerId, ct))
             throw ApiException.NotFound("Müşteri");
 
-        var currency = r.Currency.ToUpperInvariant();
+        var currency = accountRequest.Currency.ToUpperInvariant();
         if (!MoneyRules.Currencies.Contains(currency))
-            throw ApiException.BadRequest($"Desteklenen para birimleri: {string.Join(", ", MoneyRules.Currencies)}");
+            throw ApiException.BadRequest($"Bu para birimi desteklenmiyor. Kullanabileceğiniz birimler: {string.Join(", ", MoneyRules.Currencies)}.");
 
         var account = new Account
         {
@@ -49,7 +48,6 @@ public class AccountService(AppDbContext db)
         return await GetAsync(account.Id, user, ct);
     }
 
-    // Admin hesabı pasife alır veya tekrar aktifleştirir. Pasif hesapta para hareketi yapılamaz.
     public async Task<AccountResponse> SetStatusAsync(Guid id, bool isActive, CurrentUser user, CancellationToken ct)
     {
         // Yalnızca IsActive sütunu güncellenir. Böylece eşzamanlı bir transferin
@@ -60,6 +58,7 @@ public class AccountService(AppDbContext db)
         return await GetAsync(id, user, ct);
     }
 
-    private static AccountResponse Map(Account a) => new(a.Id, a.AccountNumber, a.CustomerId,
-        $"{a.Customer!.FirstName} {a.Customer.LastName}", a.Currency, a.Balance, a.IsActive, a.CreatedAt);
+    private static AccountResponse Map(Account account) => new(account.Id, account.AccountNumber, account.CustomerId,
+        $"{account.Customer!.FirstName} {account.Customer.LastName}", account.Currency, account.Balance, account.IsActive,
+        account.CreatedAt);
 }

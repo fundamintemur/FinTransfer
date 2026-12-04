@@ -8,7 +8,6 @@ namespace FinTransfer.API.Services;
 
 public class CustomerService(AppDbContext db)
 {
-    // Müşteri listesi. Normal kullanıcı yalnızca kendini görür; Admin herkesi sayfalı görür.
     public async Task<PagedResponse<CustomerResponse>> ListAsync(int page, int pageSize, CurrentUser user, CancellationToken ct)
     {
         page = Math.Clamp(page, 1, 100000);
@@ -17,28 +16,27 @@ public class CustomerService(AppDbContext db)
         if (!user.IsAdmin) query = query.Where(c => c.Id == user.CustomerId);
 
         var total = await query.CountAsync(ct);
-        var items = await query.OrderBy(c => c.LastName).ThenBy(c => c.FirstName).ThenBy(c => c.Id)
+        var pageOfCustomers = await query.OrderBy(c => c.LastName).ThenBy(c => c.FirstName).ThenBy(c => c.Id)
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
-        return new PagedResponse<CustomerResponse>(items.Select(Map).ToList(), page, pageSize, total);
+        return new PagedResponse<CustomerResponse>(pageOfCustomers.Select(Map).ToList(), page, pageSize, total);
     }
 
     public async Task<CustomerResponse> GetAsync(Guid id, CurrentUser user, CancellationToken ct) =>
         Map(await FindAsync(id, user, ct));
 
-    // Yeni müşteri kaydı (uç noktası yalnızca Admin'e açıktır).
-    public async Task<CustomerResponse> CreateAsync(CustomerRequest r, CancellationToken ct)
+    public async Task<CustomerResponse> CreateAsync(CustomerRequest customerRequest, CancellationToken ct)
     {
         var customer = new Customer();
-        Apply(customer, r);
+        Apply(customer, customerRequest);
         db.Customers.Add(customer);
         await db.SaveChangesAsync(ct); // Aynı e-posta: unique index → 409
         return Map(customer);
     }
 
-    public async Task<CustomerResponse> UpdateAsync(Guid id, CustomerRequest r, CurrentUser user, CancellationToken ct)
+    public async Task<CustomerResponse> UpdateAsync(Guid id, CustomerRequest customerRequest, CurrentUser user, CancellationToken ct)
     {
         var customer = await FindAsync(id, user, ct);
-        Apply(customer, r);
+        Apply(customer, customerRequest);
         // Giriş e-postası müşteri e-postasıyla birlikte güncellenir (tek SaveChanges = tek transaction).
         var login = await db.Users.FirstOrDefaultAsync(u => u.CustomerId == id, ct);
         if (login is not null) login.Email = customer.Email;
@@ -54,13 +52,14 @@ public class CustomerService(AppDbContext db)
         return await db.Customers.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw ApiException.NotFound("Müşteri");
     }
 
-    private static void Apply(Customer c, CustomerRequest r)
+    private static void Apply(Customer customer, CustomerRequest customerRequest)
     {
-        c.FirstName = r.FirstName.Trim();
-        c.LastName = r.LastName.Trim();
-        c.Email = r.Email.Trim().ToLowerInvariant();
-        c.Phone = string.IsNullOrWhiteSpace(r.Phone) ? null : r.Phone.Trim();
+        customer.FirstName = customerRequest.FirstName.Trim();
+        customer.LastName = customerRequest.LastName.Trim();
+        customer.Email = customerRequest.Email.Trim().ToLowerInvariant();
+        customer.Phone = string.IsNullOrWhiteSpace(customerRequest.Phone) ? null : customerRequest.Phone.Trim();
     }
 
-    private static CustomerResponse Map(Customer c) => new(c.Id, c.FirstName, c.LastName, c.Email, c.Phone, c.CreatedAt);
+    private static CustomerResponse Map(Customer customer) => new(customer.Id, customer.FirstName, customer.LastName,
+        customer.Email, customer.Phone, customer.CreatedAt);
 }

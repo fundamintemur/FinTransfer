@@ -8,7 +8,6 @@ namespace FinTransfer.API.Controllers;
 [Route("api/accounts")]
 public class AccountsController(AccountService accounts) : ApiControllerBase
 {
-    /// <summary>Hesapları listeler. Müşteri yalnız kendininkileri, Admin herkesi görür.</summary>
     [HttpGet]
     public async Task<ActionResult<List<AccountResponse>>> List(CancellationToken ct) =>
         Ok(await accounts.ListAsync(null, Me, ct));
@@ -17,26 +16,23 @@ public class AccountsController(AccountService accounts) : ApiControllerBase
     public async Task<ActionResult<AccountResponse>> Get(Guid id, CancellationToken ct) =>
         Ok(await accounts.GetAsync(id, Me, ct));
 
-    /// <summary>Yeni hesap açar (bakiyesi 0). Müşteri kendi adına, Admin başka müşteri adına da açabilir.</summary>
     [HttpPost]
-    public async Task<ActionResult<AccountResponse>> Create(CreateAccountRequest request, CancellationToken ct)
+    public async Task<ActionResult<AccountResponse>> Create(CreateAccountRequest accountRequest, CancellationToken ct)
     {
-        var created = await accounts.CreateAsync(request, Me, ct);
+        var created = await accounts.CreateAsync(accountRequest, Me, ct);
         return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
-    /// <summary>Hesabın anlık bakiyesini döner; para hareketi yapmaz.</summary>
     [HttpGet("{id:guid}/balance")]
     public async Task<ActionResult<BalanceResponse>> Balance(Guid id, CancellationToken ct)
     {
-        var a = await accounts.GetAsync(id, Me, ct);
-        return Ok(new BalanceResponse(a.Id, a.AccountNumber, a.Currency, a.Balance, DateTime.UtcNow));
+        var account = await accounts.GetAsync(id, Me, ct);
+        return Ok(new BalanceResponse(account.Id, account.AccountNumber, account.Currency, account.Balance, DateTime.UtcNow));
     }
 
-    // Yalnızca Admin: hesabı aktif/pasif yapar. Pasif hesaba yatırma, çekme ve transfer kabul edilmez.
-    // Yöneticinin pasife aldığı hesabı müşteri kendisi açamamalı.
+    // Yöneticinin pasife aldığı hesabı müşteri kendisi açamasın diye yalnızca Admin değiştirebilir.
     [HttpPatch("{id:guid}/status")]
     [Authorize(Roles = "Admin")]
-    public async Task<ActionResult<AccountResponse>> SetStatus(Guid id, AccountStatusRequest request, CancellationToken ct) =>
-        Ok(await accounts.SetStatusAsync(id, request.IsActive!.Value, Me, ct));
+    public async Task<ActionResult<AccountResponse>> SetStatus(Guid id, AccountStatusRequest statusRequest, CancellationToken ct) =>
+        Ok(await accounts.SetStatusAsync(id, statusRequest.IsActive!.Value, Me, ct));
 }

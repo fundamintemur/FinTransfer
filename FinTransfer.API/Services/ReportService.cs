@@ -44,7 +44,7 @@ public class ReportService(AppDbContext db, IConfiguration config)
         EnsureDate(from);
         EnsureDate(to);
         if (from > to || to.DayNumber - from.DayNumber > 366)
-            throw ApiException.BadRequest("Tarih aralığı geçersiz (en fazla 367 gün).");
+            throw ApiException.BadRequest("Tarih aralığı geçersiz; en fazla 367 günlük bir aralık seçilebilir.");
 
         var account = await db.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == accountId, ct);
         if (account is null || !user.CanAccessCustomer(account.CustomerId)) throw ApiException.NotFound("Hesap");
@@ -62,15 +62,15 @@ public class ReportService(AppDbContext db, IConfiguration config)
 
     private static void EnsureDate(DateOnly date)
     {
-        if (date.Year is < 2000 or > 2100) throw ApiException.BadRequest("Tarih 2000-2100 aralığında olmalıdır.");
+        if (date.Year is < 2000 or > 2100) throw ApiException.BadRequest("Tarih 2000 ile 2100 arasında olmalı.");
     }
 
-    private IQueryable<Transaction> InPeriod(ReportPeriod p)
+    private IQueryable<Transaction> InPeriod(ReportPeriod period)
     {
-        var (start, end) = (p.StartUtc, p.EndUtc);
+        var (start, end) = (period.StartUtc, period.EndUtc);
         return db.Transactions.AsNoTracking().Where(t => t.CreatedAt >= start && t.CreatedAt < end);
     }
 
-    private static IQueryable<ReportRow> Project(IQueryable<Transaction> q) => q.Select(t =>
+    private static IQueryable<ReportRow> Project(IQueryable<Transaction> transactions) => transactions.Select(t =>
         new ReportRow(t.Type, t.Status, t.Amount, t.Currency, t.SourceAccountId, t.DestinationAccountId));
 }

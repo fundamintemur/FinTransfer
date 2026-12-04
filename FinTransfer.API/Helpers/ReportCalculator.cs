@@ -21,17 +21,17 @@ public static class ReportCalculator
 {
     public static ReportSummary Calculate(IEnumerable<ReportRow> rows, Func<Guid, bool> inScope)
     {
-        var list = rows.ToList();
-        var totals = list.GroupBy(r => r.Currency).OrderBy(g => g.Key).Select(group =>
+        var allRows = rows.ToList();
+        var totals = allRows.GroupBy(r => r.Currency).OrderBy(g => g.Key).Select(group =>
         {
             decimal inflow = 0, outflow = 0, internalVolume = 0;
             foreach (var row in group.Where(r => r.Status == TransactionStatus.Completed))
             {
-                var from = row.SourceAccountId is { } s && inScope(s);
-                var to = row.DestinationAccountId is { } d && inScope(d);
-                if (from && to) internalVolume += row.Amount;
-                else if (to) inflow += row.Amount;
-                else if (from) outflow += row.Amount;
+                var fromInScope = row.SourceAccountId is { } sourceId && inScope(sourceId);
+                var toInScope = row.DestinationAccountId is { } destinationId && inScope(destinationId);
+                if (fromInScope && toInScope) internalVolume += row.Amount;
+                else if (toInScope) inflow += row.Amount;
+                else if (fromInScope) outflow += row.Amount;
             }
             return new CurrencyTotals(group.Key, inflow, outflow, inflow - outflow, internalVolume,
                 group.Count(r => r.Status == TransactionStatus.Completed),

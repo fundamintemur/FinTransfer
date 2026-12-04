@@ -12,13 +12,11 @@ namespace FinTransfer.API.Controllers;
 [EnableRateLimiting("auth")]
 public class AuthController(AuthService auth) : ApiControllerBase
 {
-    /// <summary>Yeni müşteri ve giriş hesabı oluşturur; başarılı olursa hemen JWT döner.</summary>
     [HttpPost("register")]
-    public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken ct) =>
-        StatusCode(201, await auth.RegisterAsync(request, ct));
+    public async Task<ActionResult<AuthResponse>> Register(RegisterRequest registerRequest, CancellationToken ct) =>
+        StatusCode(201, await auth.RegisterAsync(registerRequest, ct));
 
-    /// <summary>E-posta ve şifreyi kontrol eder, JWT üretir. Sonraki istekler Authorization: Bearer ile gider.</summary>
     [HttpPost("login")]
-    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken ct) =>
-        Ok(await auth.LoginAsync(request, ct));
+    public async Task<ActionResult<AuthResponse>> Login(LoginRequest loginRequest, CancellationToken ct) =>
+        Ok(await auth.LoginAsync(loginRequest, ct));
 }
