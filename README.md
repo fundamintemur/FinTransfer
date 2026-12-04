@@ -15,7 +15,7 @@ docker compose up --build
 
 Migration'lar API açılırken otomatik uygulanır (`Database__MigrateOnStartup`).
 
-Mülakata hazırlık notları için kökteki `MULAKAT_NOTLARI.md` dosyasına bakın. Çözüm dosyası: `FinTransfer.sln`. API projesi `FinTransfer.API`, test projesi `FinTransfer.Tests`. Migration kimliği ve sınıf adı (`20261130000000_InitialCreate`) aynı bırakıldı; mevcut `__EFMigrationsHistory` bozulmaz.
+Çözüm dosyası: `FinTransfer.sln`. API projesi `FinTransfer.API`, test projesi `FinTransfer.Tests`. Migration kimliği ve sınıf adı (`20261130000000_InitialCreate`) aynı bırakıldı; mevcut `__EFMigrationsHistory` bozulmaz.
 
 ## Geliştirme
 
