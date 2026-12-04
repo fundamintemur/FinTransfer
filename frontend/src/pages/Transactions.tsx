@@ -3,12 +3,12 @@ import { http, errorMessage, type Paged, type Transaction } from '../api'
 import TransactionTable from '../components/TransactionTable'
 import { ErrorBox, Field, Loading } from '../components/ui'
 
-// İşlem geçmişi: tarih, tür, durum ve min/max tutar ile filtrelenir. Boş bırakılan alan API'ye gönderilmez.
+// Boş bırakılan filtre alanları API'ye gönderilmez.
 export default function Transactions() {
   const emptyFilters = { type: '', status: '', from: '', to: '', minAmount: '', maxAmount: '', sortBy: 'date', sortDirection: 'desc' }
   const [filters, setFilters] = useState(emptyFilters)
   const [page, setPage] = useState(1)
-  const [data, setData] = useState<Paged<Transaction> | null>(null)
+  const [transactionPage, setTransactionPage] = useState<Paged<Transaction> | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -22,13 +22,13 @@ export default function Transactions() {
     if (filters.minAmount) params.minAmount = filters.minAmount
     if (filters.maxAmount) params.maxAmount = filters.maxAmount
     http.get<Paged<Transaction>>('/transactions', { params })
-      .then((r) => { if (!cancelled) { setData(r.data); setError(null) } })
-      .catch((e) => { if (!cancelled) setError(errorMessage(e)) })
+      .then((response) => { if (!cancelled) { setTransactionPage(response.data); setError(null) } })
+      .catch((err) => { if (!cancelled) setError(errorMessage(err)) })
     return () => { cancelled = true }
   }, [filters, page])
 
-  const change = (key: keyof typeof filters) => (e: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
-    setPage(1); setFilters({ ...filters, [key]: e.target.value })
+  const updateFilter = (key: keyof typeof filters) => (event: React.ChangeEvent<HTMLSelectElement | HTMLInputElement>) => {
+    setPage(1); setFilters({ ...filters, [key]: event.target.value })
   }
 
   return (
@@ -36,17 +36,17 @@ export default function Transactions() {
       <h1 className="text-xl font-semibold">İşlem geçmişi</h1>
       <div className="card space-y-3">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Tür"><select className="input" value={filters.type} onChange={change('type')}>
+          <Field label="Tür"><select className="input" value={filters.type} onChange={updateFilter('type')}>
             <option value="">Tümü</option><option value="Deposit">Para yatırma</option><option value="Withdraw">Para çekme</option><option value="Transfer">Transfer</option></select></Field>
-          <Field label="Durum"><select className="input" value={filters.status} onChange={change('status')}>
+          <Field label="Durum"><select className="input" value={filters.status} onChange={updateFilter('status')}>
             <option value="">Tümü</option><option value="Completed">Başarılı</option><option value="Failed">Başarısız</option></select></Field>
-          <Field label="Başlangıç"><input className="input" type="date" value={filters.from} onChange={change('from')} /></Field>
-          <Field label="Bitiş"><input className="input" type="date" value={filters.to} onChange={change('to')} /></Field>
-          <Field label="Min tutar"><input className="input" type="number" min="0" step="0.01" placeholder="—" value={filters.minAmount} onChange={change('minAmount')} /></Field>
-          <Field label="Max tutar"><input className="input" type="number" min="0" step="0.01" placeholder="—" value={filters.maxAmount} onChange={change('maxAmount')} /></Field>
-          <Field label="Sırala"><select className="input" value={filters.sortBy} onChange={change('sortBy')}>
+          <Field label="Başlangıç"><input className="input" type="date" value={filters.from} onChange={updateFilter('from')} /></Field>
+          <Field label="Bitiş"><input className="input" type="date" value={filters.to} onChange={updateFilter('to')} /></Field>
+          <Field label="Min tutar"><input className="input" type="number" min="0" step="0.01" placeholder="—" value={filters.minAmount} onChange={updateFilter('minAmount')} /></Field>
+          <Field label="Max tutar"><input className="input" type="number" min="0" step="0.01" placeholder="—" value={filters.maxAmount} onChange={updateFilter('maxAmount')} /></Field>
+          <Field label="Sırala"><select className="input" value={filters.sortBy} onChange={updateFilter('sortBy')}>
             <option value="date">Tarih</option><option value="amount">Tutar</option></select></Field>
-          <Field label="Yön"><select className="input" value={filters.sortDirection} onChange={change('sortDirection')}>
+          <Field label="Yön"><select className="input" value={filters.sortDirection} onChange={updateFilter('sortDirection')}>
             <option value="desc">Azalan</option><option value="asc">Artan</option></select></Field>
         </div>
         <div>
@@ -55,14 +55,14 @@ export default function Transactions() {
       </div>
       <ErrorBox message={error} />
       <div className="card">
-        {data === null ? <Loading /> : <TransactionTable items={data.items} />}
-        {data && (
+        {transactionPage === null ? <Loading /> : <TransactionTable items={transactionPage.items} />}
+        {transactionPage && (
           <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
-            <span>Toplam {data.totalCount} kayıt</span>
+            <span>Toplam {transactionPage.totalCount} kayıt</span>
             <div className="flex items-center gap-2">
               <button className="btn-secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>Önceki</button>
-              <span>{page} / {Math.max(data.totalPages, 1)}</span>
-              <button className="btn-secondary" disabled={page >= data.totalPages} onClick={() => setPage(page + 1)}>Sonraki</button>
+              <span>{page} / {Math.max(transactionPage.totalPages, 1)}</span>
+              <button className="btn-secondary" disabled={page >= transactionPage.totalPages} onClick={() => setPage(page + 1)}>Sonraki</button>
             </div>
           </div>
         )}

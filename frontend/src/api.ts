@@ -27,12 +27,12 @@ export function loadSession(): Session | null {
   try {
     const raw = sessionStorage.getItem(TOKEN_KEY)
     if (!raw) return null
-    const s = JSON.parse(raw) as Session
-    return new Date(s.expiresAt) > new Date() ? s : null
+    const stored = JSON.parse(raw) as Session
+    return new Date(stored.expiresAt) > new Date() ? stored : null
   } catch { return null }
 }
-export function saveSession(s: Session | null) {
-  if (s) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(s))
+export function saveSession(session: Session | null) {
+  if (session) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(session))
   else sessionStorage.removeItem(TOKEN_KEY)
 }
 
@@ -40,16 +40,16 @@ export function saveSession(s: Session | null) {
 export const http = axios.create({ baseURL: '/api' })
 
 http.interceptors.request.use((config) => {
-  const s = loadSession()
-  if (s) config.headers.Authorization = `Bearer ${s.token}`
+  const session = loadSession()
+  if (session) config.headers.Authorization = `Bearer ${session.token}`
   return config
 })
 
 let onUnauthorized: () => void = () => {}
-export const setUnauthorizedHandler = (fn: () => void) => { onUnauthorized = fn }
+export const setUnauthorizedHandler = (handler: () => void) => { onUnauthorized = handler }
 
 http.interceptors.response.use(
-  (r) => r,
+  (response) => response,
   (error: AxiosError) => {
     // Giriş denemesindeki 401 "oturum bitti" değil, "hatalı şifre" demektir.
     if (error.response?.status === 401 && !error.config?.url?.startsWith('/auth/')) onUnauthorized()
@@ -57,16 +57,15 @@ http.interceptors.response.use(
   },
 )
 
-/** Sunucunun ProblemDetails / doğrulama hatasını okunur metne çevirir. */
-export function errorMessage(e: unknown): string {
-  if (axios.isAxiosError(e)) {
-    const data = e.response?.data as { title?: string; errors?: Record<string, string[]> } | undefined
-    if (data?.errors) return Object.values(data.errors).flat().join(' ')
-    if (data?.title) return data.title
-    if (e.response?.status === 429) return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.'
-    if (!e.response) return 'Sunucuya ulaşılamadı.'
+export function errorMessage(err: unknown): string {
+  if (axios.isAxiosError(err)) {
+    const problem = err.response?.data as { title?: string; errors?: Record<string, string[]> } | undefined
+    if (problem?.errors) return Object.values(problem.errors).flat().join(' ')
+    if (problem?.title) return problem.title
+    if (err.response?.status === 429) return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar deneyin.'
+    if (!err.response) return 'Sunucuya ulaşılamadı.'
   }
-  return 'Beklenmeyen bir hata oluştu.'
+  return 'Beklenmedik bir sorun oluştu, lütfen tekrar deneyin.'
 }
 
 export const money = (value: number, currency: string) =>

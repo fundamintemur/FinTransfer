@@ -13,12 +13,12 @@ export default function Dashboard() {
   const [customerId, setCustomerId] = useState('')
 
   const load = useCallback(async () => {
-    try { setAccounts((await http.get<Account[]>('/accounts')).data) } catch (e) { setError(errorMessage(e)) }
+    try { setAccounts((await http.get<Account[]>('/accounts')).data) } catch (err) { setError(errorMessage(err)) }
   }, [])
   useEffect(() => { void load() }, [load])
 
-  async function create(e: FormEvent) {
-    e.preventDefault(); setError(null)
+  async function create(event: FormEvent) {
+    event.preventDefault(); setError(null)
     try {
       await http.post('/accounts', { currency, customerId: isAdmin ? customerId : undefined })
       await load()
@@ -33,22 +33,22 @@ export default function Dashboard() {
         <p className="text-sm text-slate-500">Henüz hesap yok. Aşağıdan yeni bir hesap açabilirsiniz.</p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {accounts.map((a) => (
-            <Link key={a.id} to={`/accounts/${a.id}`} className="card block transition hover:border-indigo-300">
+          {accounts.map((account) => (
+            <Link key={account.id} to={`/accounts/${account.id}`} className="card block transition hover:border-indigo-300">
               <div className="flex items-center justify-between text-xs text-slate-500">
-                <span className="font-mono">{a.accountNumber}</span>
-                <span className={a.isActive ? 'text-emerald-600' : 'text-red-600'}>{a.isActive ? 'Aktif' : 'Pasif'}</span>
+                <span className="font-mono">{account.accountNumber}</span>
+                <span className={account.isActive ? 'text-emerald-600' : 'text-red-600'}>{account.isActive ? 'Aktif' : 'Pasif'}</span>
               </div>
-              <div className="mt-3 text-2xl font-semibold tabular-nums">{money(a.balance, a.currency)}</div>
-              <div className="mt-1 text-xs text-slate-500">{a.customerName}</div>
+              <div className="mt-3 text-2xl font-semibold tabular-nums">{money(account.balance, account.currency)}</div>
+              <div className="mt-1 text-xs text-slate-500">{account.customerName}</div>
             </Link>
           ))}
         </div>
       )}
       <form onSubmit={create} className="card flex flex-wrap items-end gap-3">
-        {isAdmin && <div className="min-w-72 flex-1"><Field label="Müşteri ID"><input className="input" required value={customerId} onChange={(e) => setCustomerId(e.target.value)} /></Field></div>}
+        {isAdmin && <div className="min-w-72 flex-1"><Field label="Müşteri ID"><input className="input" required value={customerId} onChange={(event) => setCustomerId(event.target.value)} /></Field></div>}
         <Field label="Para birimi">
-          <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          <select className="input" value={currency} onChange={(event) => setCurrency(event.target.value)}>
             <option>TRY</option><option>USD</option><option>EUR</option>
           </select>
         </Field>

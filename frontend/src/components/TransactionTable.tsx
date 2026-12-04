@@ -13,16 +13,16 @@ export default function TransactionTable({ items }: { items: Transaction[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {items.map((t) => (
-            <tr key={t.id} title={t.failureReason ?? t.description ?? ''}>
-              <td className="td whitespace-nowrap">{dateTime(t.createdAt)}</td>
-              <td className="td font-mono text-xs">{t.referenceNumber}</td>
-              <td className="td">{typeLabel[t.type]}</td>
-              <td className="td font-mono text-xs">{t.sourceAccountNumber ?? '—'} → {t.destinationAccountNumber ?? '—'}</td>
-              <td className="td text-right tabular-nums">{money(t.amount, t.currency)}</td>
+          {items.map((tx) => (
+            <tr key={tx.id} title={tx.failureReason ?? tx.description ?? ''}>
+              <td className="td whitespace-nowrap">{dateTime(tx.createdAt)}</td>
+              <td className="td font-mono text-xs">{tx.referenceNumber}</td>
+              <td className="td">{typeLabel[tx.type]}</td>
+              <td className="td font-mono text-xs">{tx.sourceAccountNumber ?? '—'} → {tx.destinationAccountNumber ?? '—'}</td>
+              <td className="td text-right tabular-nums">{money(tx.amount, tx.currency)}</td>
               <td className="td">
-                <StatusBadge status={t.status} />
-                {t.failureReason && <div className="mt-0.5 text-xs text-red-600">{t.failureReason}</div>}
+                <StatusBadge status={tx.status} />
+                {tx.failureReason && <div className="mt-0.5 text-xs text-red-600">{tx.failureReason}</div>}
               </td>
             </tr>
           ))}

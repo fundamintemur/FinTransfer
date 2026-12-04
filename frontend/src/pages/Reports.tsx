@@ -3,7 +3,7 @@ import { http, errorMessage, money, type Account, type AccountReport, type Perio
 import { ErrorBox, Field, Loading } from '../components/ui'
 
 type Kind = 'daily' | 'weekly' | 'month' | 'account'
-const labels: Record<Kind, string> = { daily: 'Günlük', weekly: 'Haftalık', month: 'Aylık', account: 'Hesap bazında' }
+const kindLabels: Record<Kind, string> = { daily: 'Günlük', weekly: 'Haftalık', month: 'Aylık', account: 'Hesap bazında' }
 const today = () => new Date().toLocaleDateString('sv-SE') // yyyy-MM-dd
 
 export default function Reports() {
@@ -15,17 +15,17 @@ export default function Reports() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    http.get<Account[]>('/accounts').then((r) => { setAccounts(r.data); setAccountId((id) => id || r.data[0]?.id || '') }).catch(() => {})
+    http.get<Account[]>('/accounts').then((response) => { setAccounts(response.data); setAccountId((id) => id || response.data[0]?.id || '') }).catch(() => {})
   }, [])
 
   useEffect(() => {
     let cancelled = false
     if (kind === 'account' && !accountId) { setReport(null); return }
-    const request = kind === 'account'
+    const reportRequest = kind === 'account'
       ? http.get<AccountReport>(`/reports/accounts/${accountId}`, { params: { to: date, from: date.slice(0, 8) + '01' } })
       : http.get<PeriodReport>(`/reports/${kind}`, { params: { date } })
-    request.then((r) => { if (!cancelled) { setReport(r.data); setError(null) } })
-      .catch((e) => { if (!cancelled) setError(errorMessage(e)) })
+    reportRequest.then((response) => { if (!cancelled) { setReport(response.data); setError(null) } })
+      .catch((err) => { if (!cancelled) setError(errorMessage(err)) })
     return () => { cancelled = true }
   }, [kind, date, accountId])
 
@@ -34,17 +34,17 @@ export default function Reports() {
       <h1 className="text-xl font-semibold">Finansal raporlar</h1>
       <div className="card flex flex-wrap items-end gap-3">
         <div className="flex gap-2">
-          {(Object.keys(labels) as Kind[]).map((k) => (
-            <button key={k} className={k === kind ? 'btn' : 'btn-secondary'} onClick={() => setKind(k)}>{labels[k]}</button>
+          {(Object.keys(kindLabels) as Kind[]).map((reportKind) => (
+            <button key={reportKind} className={reportKind === kind ? 'btn' : 'btn-secondary'} onClick={() => setKind(reportKind)}>{kindLabels[reportKind]}</button>
           ))}
         </div>
         <Field label={kind === 'account' ? 'Bitiş tarihi (ay başından itibaren)' : 'Tarih'}>
-          <input className="input" type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <input className="input" type="date" value={date} onChange={(event) => event.target.value && setDate(event.target.value)} />
         </Field>
         {kind === 'account' && (
           <Field label="Hesap">
-            <select className="input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-              {accounts.map((a) => <option key={a.id} value={a.id}>{a.accountNumber} ({a.currency})</option>)}
+            <select className="input" value={accountId} onChange={(event) => setAccountId(event.target.value)}>
+              {accounts.map((account) => <option key={account.id} value={account.id}>{account.accountNumber} ({account.currency})</option>)}
             </select>
           </Field>
         )}
