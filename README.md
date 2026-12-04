@@ -1,183 +1,81 @@
 # FinTransfer
 
-Finansal işlem ve para transferi simülasyonudur. Müşteri hesap açar, bakiye görür, para yatırır, çeker ve başka bir müşteri hesabına transfer eder. Çift taraflı defter tutulur. Gerçek banka, gerçek IBAN ve gerçek ödeme yoktur.
+FinTransfer; ASP.NET Core 8 Web API + PostgreSQL + React/TypeScript (Vite, Tailwind) ile yazılmış bir para transferi uygulamasıdır. Müşteriler hesap açar, para yatırır, çeker ve transfer yapar; işlem geçmişi (tarih, tür, durum ve min/max tutar filtresiyle) ve raporlar görüntülenir.
 
-Ödev: YUI Teknoloji, Ödev 1. Teslim: 2 Aralık 2026.
-
-## Proje açıklaması
-
-Müşteri kendi hesaplarını yönetir ve parayı kendisi hareket ettirir. Operasyon (`BackOffice`) müşteri açar, adı günceller ve hesabı pasifleştirir. Operasyon müşteri parasını yatırmaz, çekmez ve transfer etmez. Sistem kasası giriş yapamaz. Liste ve raporlarda görünmez.
-
-Her başarılı işlemde borç ile alacak aynı tutardadır. Yetersiz bakiye ve pasif hesap `Failed` satırı bırakır, bakiye değişmez. Commit'ten önceki teknik hata ise hiçbir satır bırakmaz.
-
-## Kullanılan teknolojiler
-
-- Backend: C#, ASP.NET Core (.NET 8), EF Core 8, PostgreSQL 16, JWT, Swagger, FluentValidation, xUnit
-- Frontend: React, TypeScript, Vite, Tailwind CSS, Axios, React Router, Recharts
-- Çalıştırma: Docker, Docker Compose, nginx
-
-## Mimari yapı
-
-Dört katman vardır. Bağımlılık yalnız içeri doğrudur.
-
-| Katman | Proje | Sorumluluk |
-| --- | --- | --- |
-| Domain | `backend/src/FinTransfer.Domain` | Hesap, işlem, para ölçeği. HTTP ve veritabanı bilmez |
-| Application | `backend/src/FinTransfer.Application` | DTO, doğrulama, kullanım sözleşmeleri |
-| Infrastructure | `backend/src/FinTransfer.Infrastructure` | EF Core, PostgreSQL, parola, JWT üretimi, defter |
-| Api | `backend/src/FinTransfer.Api` | HTTP, ProblemDetails, Swagger |
-
-Arayüz `frontend/` içindedir.
-
-## Gereksinimler
-
-Yerel çalıştırma:
-
-- .NET 8 SDK
-- Node.js 22
-- PostgreSQL 16
-
-Docker ile çalıştırma:
-
-- Docker Engine
-- Docker Compose v2
-
-## Kurulum
+## Çalıştırma (Docker)
 
 ```bash
-git clone <depo-adresi>
-cd FinTransfer
+cp .env.example .env        # POSTGRES_PASSWORD ve JWT_KEY (>= 32 karakter) değerlerini doldurun
+docker compose up --build
 ```
 
-Backend paketleri çözümün içindedir. Frontend:
+- Arayüz: http://localhost:3000
+- API / Swagger: http://localhost:5080/swagger
+- İlk yönetici için `.env` içinde `ADMIN_EMAIL` ve `ADMIN_PASSWORD` (>= 12 karakter) verin.
+
+Migration'lar API açılırken otomatik uygulanır (`Database__MigrateOnStartup`).
+
+Mülakata hazırlık notları için kökteki `MULAKAT_NOTLARI.md` dosyasına bakın. Çözüm dosyası: `FinTransfer.sln`. API projesi `FinTransfer.API`, test projesi `FinTransfer.Tests`. Migration kimliği ve sınıf adı (`20261130000000_InitialCreate`) aynı bırakıldı; mevcut `__EFMigrationsHistory` bozulmaz.
+
+## Geliştirme
 
 ```bash
-cd frontend
-npm install
+# PostgreSQL (yalnızca db servisi)
+docker compose up db
+
+# API
+cd FinTransfer.API
+dotnet user-secrets init
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5432;Database=FinTransferDb;Username=...;Password=..."
+dotnet user-secrets set "Jwt:Key" "$(openssl rand -base64 48)"
+dotnet run                   # http://localhost:5080
+
+# Frontend (/api isteklerini 5080'e yönlendirir)
+cd frontend && npm install && npm run dev   # http://localhost:5173
 ```
 
-EF aracı depo kökündeki `.config/dotnet-tools.json` dosyasındadır. Global kurulum aranmaz.
+Not: `docker-compose.yml` db servisinin portunu dışarı açmaz. Yerel geliştirme için `ports: ["5432:5432"]` ekleyin.
+
+## Testler
 
 ```bash
-dotnet tool restore
+export TEST_DB_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=..."
+dotnet test
 ```
 
-## Veritabanı bağlantısı
+Integration testleri gerçek PostgreSQL ister (satır kilidi, trigger ve eşzamanlılık davranışı InMemory ile test edilemez); her test çalıştırması geçici bir veritabanı oluşturur.
 
-Geliştirme bağlantısı `backend/src/FinTransfer.Api/appsettings.Development.json` içindedir:
+## Tasarım kararları
 
-```text
-Host=localhost;Port=5432;Database=fintransfer;Username=fintransfer;Password=fintransfer
-```
+| Konu | Çözüm |
+|---|---|
+| Para | C# `decimal`, PostgreSQL `numeric(18,2)`. float/double yok. |
+| Atomik transfer | Tek DB transaction; bakiye, işlem ve muhasebe satırları birlikte commit edilir. |
+| Eşzamanlılık | `SELECT … FOR UPDATE` ile hesap satırı kilidi; kontrol kilit altındaki güncel bakiyeyle yapılır. |
+| Deadlock | Hesaplar her zaman `Id` sırasıyla kilitlenir (A→B ve B→A aynı sırayı izler). |
+| Idempotency | `Idempotency-Key` başlığı zorunlu; (kullanıcı, anahtar) tekil. Aynı istek tekrarlanırsa ilk sonuç döner (`Idempotent-Replayed: true`), farklı içerikle aynı anahtar 409 verir. |
+| Değiştirilemezlik | `Transactions` ve `TransactionEntries` üzerinde UPDATE/DELETE/TRUNCATE'i reddeden DB trigger'ları; ayrıca `SaveChanges` koruması; API'de PUT/DELETE yok. |
+| Başarısız işlemler | Kural ihlalleri (yetersiz bakiye, farklı para birimi, pasif hesap…) `Failed` olarak nedenleriyle kaydedilir ve 422 döner. |
+| Yetki | JWT; müşteri yalnızca kendi hesap/işlemlerini görür, başkasının hesabı için 404 döner. Admin müşteri ekler, hesap durumunu yönetir. |
+| Raporlama | Her işlem tek satır sayılır; transfer çift taraflı etkisine rağmen iki kez toplanmaz. Kapsam içi transferler giriş/çıkışa değil "iç transfer hacmi"ne yazılır. Gün sınırları `Reports:TimeZone` (varsayılan Europe/Istanbul). |
+| Şifre | ASP.NET Core `PasswordHasher` (PBKDF2). Gizli anahtarlar yalnızca ortam değişkeni / user-secrets. |
 
-Başka bir sunucu için ortam değişkeni yeterlidir. Bu değer dosyaya yazılmaz:
+### Mimari
 
-```bash
-export ConnectionStrings__Postgres="Host=localhost;Port=5432;Database=fintransfer;Username=fintransfer;Password=fintransfer"
-```
+Proje katmanlı bir yapıdadır; her katmanın tek bir sorumluluğu vardır:
 
-Üretim imza anahtarı da ortam değişkenidir. En az 32 karakter olmalıdır. `appsettings.json` içine konmaz.
+- **Controller katmanı** (`Controllers/`): HTTP isteklerini karşılar. İsteği alır, DTO ile doğrular, yetkiyi (JWT/rol) kontrol eder ve işi ilgili Service'e devreder. İş kuralı içermez. Örnek: `AccountsController`, `TransactionsController`, `ReportsController`.
+- **Service katmanı** (`Services/`): İş kurallarının bulunduğu yerdir. Bakiye kontrolü, para yatırma/çekme/transfer, satır kilidi, idempotency, filtreleme ve raporlama burada yapılır. Örnek: `TransactionService` (para hareketleri), `TransactionQueryService` (işlem geçmişi ve filtreler), `ReportService` (raporlar).
+- **Veritabanı katmanı** (`Data/`, `Models/`, `Migrations/`): Entity Framework Core ile PostgreSQL'e erişim. `AppDbContext` tabloları ve ilişkileri tanımlar, migration'lar şemayı oluşturur, trigger'lar işlem geçmişinin silinmesini/değiştirilmesini engeller.
+- **Yardımcı parçalar:** `DTOs/` (istek/yanıt modelleri), `Middleware/` (merkezi hata yönetimi), `Helpers/`.
+- **Arayüz** (`frontend/`): React + TypeScript + Tailwind; API'ye `/api` üzerinden REST istekleri atar.
 
-```bash
-export Jwt__SigningKey="buraya-en-az-32-karakterlik-anahtar"
-```
+Akış: İstemci → Controller → Service → AppDbContext → PostgreSQL.
 
-Development ortamında anahtar boşsa kodun içindeki geliştirme yedeği kullanılır. Bu yedek üretimde kullanılmaz.
+**Neden .NET?** ASP.NET Core 8 hızlı, uzun süre destekli (LTS) ve tip güvenli bir platformdur. C# `decimal` tipi para hesaplarında hassasiyet kaybı yaşatmaz. Dahili dependency injection, validasyon, JWT kimlik doğrulama ve Swagger desteği sayesinde modüler ve test edilebilir bir API kolayca kurulur; Entity Framework Core transaction ve migration yönetimini sağlar.
 
-## Migration işlemleri
+**Neden PostgreSQL?** Açık kaynaklı, ACID uyumlu ve finansal veride güvenilir bir ilişkisel veritabanıdır. `numeric(18,2)` ile tutarları tam hassasiyetle saklar, `SELECT … FOR UPDATE` satır kilidiyle eşzamanlı işlemleri güvenle yönetir ve trigger desteğiyle işlem geçmişinin silinmesini veritabanı seviyesinde engeller.
 
-API açılışta şemayı kendisi uygulamaz. Test süreci (`Testing`) hariç. Böylece üretimde süreç, haberiniz olmadan tablo değiştirmez.
+## Endpoint'ler
 
-Yerel PostgreSQL için, depo kökünden:
-
-```bash
-dotnet tool restore
-dotnet ef database update \
-  --project backend/src/FinTransfer.Infrastructure \
-  --startup-project backend/src/FinTransfer.Api
-```
-
-Docker için ayrı migrator servisi vardır. O da aynı `--migrate` komutunu çalıştırır ve çıkar. Ayrıntı aşağıdaki Docker bölümündedir.
-
-## Backend çalıştırma
-
-Önce migration uygulanmış olmalıdır.
-
-```bash
-dotnet run --project backend/src/FinTransfer.Api --launch-profile http
-```
-
-- Sağlık kontrolü: [http://127.0.0.1:5088/health](http://127.0.0.1:5088/health)
-- Swagger: [http://127.0.0.1:5088/swagger](http://127.0.0.1:5088/swagger)
-
-Swagger beş gruptadır: Auth, Customers, Accounts, Transactions, Reports.
-
-## Frontend çalıştırma
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Arayüz: [http://127.0.0.1:43123](http://127.0.0.1:43123)
-
-Vite, `/api` ile başlayan çağrıları `http://127.0.0.1:5088` adresine iletir. Refresh çerezinin yolu `/api/auth` olduğu için proxy bu önekle çalışır. `frontend/.env.example` içinde `VITE_API_BASE_URL` boş bırakılır.
-
-Üretim derlemesi:
-
-```bash
-cd frontend
-npm run build
-```
-
-## Docker ile çalıştırma
-
-Kökte `.env.example` dosyasını `.env` yapın. Parolayı ve imza anahtarını yerelde değiştirin. Örnek değerler üretimde kullanılmamalıdır.
-
-```bash
-cp .env.example .env
-docker compose up -d postgres
-docker compose --profile migrate run --rm migrator
-docker compose up -d api web
-```
-
-- Arayüz: [http://localhost:8080](http://localhost:8080)
-- Swagger: [http://localhost:5088/swagger](http://localhost:5088/swagger)
-- Postgres konteyneri: `localhost:5432`
-
-`migrator` yalnız `--migrate` ile şemayı uygular ve durur. `api` açılışta migrate etmez. Development ortamında örnek kullanıcıları otomatik ekler. `web`, nginx ile tek sayfalık uygulamayı sunar ve `/api` isteklerini `api` servisine iletir.
-
-Yerel PostgreSQL 5432 portunu kullanıyorsa Compose dosyasındaki sol tarafı değiştirin. Örneğin `"5433:5432"`.
-
-Üretimde `ASPNETCORE_ENVIRONMENT=Production` yapın, güçlü bir `Jwt__SigningKey` verin ve örnek kullanıcıları beklemeyin. Onlar yalnız Development ortamının başlangıç verileridir.
-
-## Testleri çalıştırma
-
-```bash
-dotnet test backend/FinTransfer.sln
-cd frontend
-npm run lint
-npm run build
-```
-
-Para testleri EF InMemory kullanmaz. Entegrasyon testleri yerel PostgreSQL üzerinde `fintransfer_test` veritabanına gider.
-
-## Swagger adresi
-
-Yerel ve Docker API:
-
-[http://127.0.0.1:5088/swagger](http://127.0.0.1:5088/swagger)
-
-Gruplar ayrıca `/swagger/auth/swagger.json`, `/swagger/customers/swagger.json`, `/swagger/accounts/swagger.json`, `/swagger/transactions/swagger.json` ve `/swagger/reports/swagger.json` adreslerindedir.
-
-## Örnek test kullanıcıları
-
-Yalnızca `ASPNETCORE_ENVIRONMENT=Development` iken otomatik eklenir. Üretimde oluşmazlar. Parolalar düz metin olarak veritabanına yazılmaz.
-
-| Rol | E-posta | Parola |
-| --- | --- | --- |
-| Müşteri | `dev.customer@fintransfer.local` | `Dev-Customer-12345` |
-| Operasyon | `dev.backoffice@fintransfer.local` | `Dev-BackOffice-12345` |
-
-Kayıt ekranından yeni bir müşteri de açılabilir. Parola en az 10 karakter olmalı, en az bir harf ve bir rakam içermelidir.
+`POST /api/auth/register|login` · `GET|POST /api/customers`, `GET|PUT /api/customers/{id}`, `GET /api/customers/{id}/accounts` · `GET|POST /api/accounts`, `GET /api/accounts/{id}`, `GET /api/accounts/{id}/balance`, `PATCH /api/accounts/{id}/status` (Admin) · `POST /api/transactions/deposit|withdraw|transfer`, `GET /api/transactions` (sorgu: `type`, `status`, `accountId`, `from`, `to`, `minAmount`, `maxAmount` — tutar aralığı dahildir), `GET /api/transactions/{id}` · `GET /api/reports/daily|weekly|month` (ve `monthly`), `GET /api/reports/accounts/{id}`.

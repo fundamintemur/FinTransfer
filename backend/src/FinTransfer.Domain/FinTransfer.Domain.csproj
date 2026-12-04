@@ -1,9 +1,0 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <RootNamespace>FinTransfer.Domain</RootNamespace>
-    <Description>Varlıklar, para ölçeği ve iş kuralları. Bu projede altyapı paketi yoktur.</Description>
-  </PropertyGroup>
-
-</Project>
